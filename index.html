@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cute ROBLOX Game</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            font-family: Arial, sans-serif;
+        }
+        
+        #gameContainer {
+            position: relative;
+            width: 800px;
+            height: 600px;
+            background: linear-gradient(180deg, #87CEEB 0%, #E0F6FF 100%);
+            border: 5px solid #333;
+            overflow: hidden;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+        }
+        
+        #player {
+            position: absolute;
+            width: 30px;
+            height: 40px;
+            background: #FF6B9D;
+            border: 2px solid #FF1493;
+            bottom: 100px;
+            left: 50px;
+            border-radius: 5px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+        }
+        
+        .gem {
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            background: #FFD700;
+            border: 2px solid #FFA500;
+            border-radius: 3px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+        }
+        
+        .platform {
+            position: absolute;
+            background: #8B4513;
+            border: 2px solid #654321;
+            border-radius: 3px;
+        }
+        
+        .obstacle {
+            position: absolute;
+            width: 40px;
+            height: 40px;
+            background: #FF4444;
+            border: 2px solid #CC0000;
+            border-radius: 3px;
+        }
+        
+        #hud {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            color: #333;
+            font-size: 20px;
+            font-weight: bold;
+            z-index: 100;
+        }
+        
+        #score {
+            color: #FFD700;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+        
+        #gameOver {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0,0,0,0.9);
+            color: white;
+            padding: 40px;
+            border-radius: 10px;
+            text-align: center;
+            z-index: 200;
+            display: none;
+            min-width: 300px;
+        }
+        
+        #gameOver h1 {
+            font-size: 40px;
+            margin-bottom: 20px;
+        }
+        
+        #gameOver p {
+            font-size: 24px;
+            margin: 10px 0;
+        }
+        
+        .restart-btn {
+            margin-top: 20px;
+            padding: 10px 30px;
+            font-size: 18px;
+            background: #FF6B9D;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        
+        .restart-btn:hover {
+            background: #FF1493;
+        }
+        
+        #instructions {
+            position: absolute;
+            bottom: 10px;
+            right: 10px;
+            background: rgba(255,255,255,0.8);
+            padding: 10px;
+            border-radius: 5px;
+            font-size: 12px;
+            text-align: right;
+        }
+    </style>
+</head>
+<body>
+    <div id="gameContainer">
+        <div id="hud">
+            <div>Score: <span id="score">0</span></div>
+            <div>Lives: <span id="lives">3</span></div>
+        </div>
+        
+        <div id="player">😊</div>
+        
+        <div id="gameOver">
+            <h1>Game Over!</h1>
+            <p>Final Score: <span id="finalScore">0</span></p>
+            <button class="restart-btn" onclick="location.reload()">Play Again</button>
+        </div>
+        
+        <div id="instructions">
+            ← → Move | SPACE Jump
+        </div>
+    </div>
+
+    <script>
+        const gameContainer = document.getElementById('gameContainer');
+        const player = document.getElementById('player');
+        const scoreDisplay = document.getElementById('score');
+        const livesDisplay = document.getElementById('lives');
+        const gameOverScreen = document.getElementById('gameOver');
+        const finalScoreDisplay = document.getElementById('finalScore');
+        
+        let score = 0;
+        let lives = 3;
+        let gameActive = true;
+        
+        // Player properties
+        const playerObj = {
+            x: 50,
+            y: 500,
+            width: 30,
+            height: 40,
+            velocityY: 0,
+            velocityX: 0,
+            isJumping: false,
+            speed: 5,
+            jumpPower: 15,
+            gravity: 0.6
+        };
+        
+        // Platforms
+        const platforms = [
+            { x: 0, y: 560, width: 800, height: 40 }, // Ground
+            { x: 150, y: 480, width: 150, height: 20 },
+            { x: 500, y: 420, width: 150, height: 20 },
+            { x: 200, y: 350, width: 120, height: 20 },
+            { x: 550, y: 300, width: 120, height: 20 },
+            { x: 300, y: 200, width: 200, height: 20 }
+        ];
+        
+        let gems = [];
+        let obstacles = [];
+        let frameCount = 0;
+        
+        // Spawn gems
+        function spawnGem() {
+            if (Math.random() < 0.3) {
+                const gemX = Math.random() * (800 - 20);
+                const gemY = Math.random() * (500 - 20);
+                gems.push({ x: gemX, y: gemY, collected: false });
+            }
+        }
+        
+        // Spawn obstacles
+        function spawnObstacle() {
+            if (frameCount % 120 === 0 && Math.random() < 0.6) {
+                const obsX = Math.random() * (800 - 40);
+                const obsY = Math.random() * (400 - 40);
+                obstacles.push({ x: obsX, y: obsY });
+            }
+        }
+        
+        // Draw function
+        function draw() {
+            // Draw platforms
+            platforms.forEach(platform => {
+                const div = document.createElement('div');
+                div.className = 'platform';
+                div.style.left = platform.x + 'px';
+                div.style.top = platform.y + 'px';
+                div.style.width = platform.width + 'px';
+                div.style.height = platform.height + 'px';
+                gameContainer.appendChild(div);
+            });
+        }
+        
+        // Update player position
+        function updatePlayer() {
+            playerObj.velocityY += playerObj.gravity;
+            playerObj.y += playerObj.velocityY;
+            playerObj.x += playerObj.velocityX;
+            
+            // Boundary check
+            if (playerObj.x < 0) playerObj.x = 0;
+            if (playerObj.x + playerObj.width > 800) playerObj.x = 800 - playerObj.width;
+            
+            // Platform collision
+            let isOnPlatform = false;
+            platforms.forEach(platform => {
+                if (playerObj.velocityY >= 0 &&
+                    playerObj.y + playerObj.height >= platform.y &&
+                    playerObj.y + playerObj.height <= platform.y + platform.height + 5 &&
+                    playerObj.x + playerObj.width > platform.x &&
+                    playerObj.x < platform.x + platform.width) {
+                    
+                    playerObj.velocityY = 0;
+                    playerObj.y = platform.y - playerObj.height;
+                    isOnPlatform = true;
+                    playerObj.isJumping = false;
+                }
+            });
+            
+            // Fall off screen
+            if (playerObj.y > 600) {
+                lives--;
+                livesDisplay.textContent = lives;
+                if (lives <= 0) {
+                    endGame();
+                } else {
+                    resetPlayer();
+                }
+            }
+            
+            player.style.left = playerObj.x + 'px';
+            player.style.bottom = (600 - playerObj.y - playerObj.height) + 'px';
+        }
+        
+        // Gem collection
+        function updateGems() {
+            gems.forEach((gem, index) => {
+                if (!gem.collected &&
+                    playerObj.x < gem.x + 20 &&
+                    playerObj.x + playerObj.width > gem.x &&
+                    playerObj.y < gem.y + 20 &&
+                    playerObj.y + playerObj.height > gem.y) {
+                    
+                    gem.collected = true;
+                    score += 10;
+                    scoreDisplay.textContent = score;
+                    gems.splice(index, 1);
+                }
+            });
+            
+            // Render gems
+            gems.forEach(gem => {
+                if (!gem.element) {
+                    gem.element = document.createElement('div');
+                    gem.element.className = 'gem';
+                    gem.element.textContent = '💎';
+                    gameContainer.appendChild(gem.element);
+                }
+                gem.element.style.left = gem.x + 'px';
+                gem.element.style.top = gem.y + 'px';
+            });
+        }
+        
+        // Obstacle collision
+        function updateObstacles() {
+            obstacles.forEach((obs, index) => {
+                if (playerObj.x < obs.x + 40 &&
+                    playerObj.x + playerObj.width > obs.x &&
+                    playerObj.y < obs.y + 40 &&
+                    playerObj.y + playerObj.height > obs.y) {
+                    
+                    lives--;
+                    livesDisplay.textContent = lives;
+                    if (lives <= 0) {
+                        endGame();
+                    } else {
+                        resetPlayer();
+                    }
+                    obstacles.splice(index, 1);
+                }
+            });
+            
+            // Render obstacles
+            obstacles.forEach(obs => {
+                if (!obs.element) {
+                    obs.element = document.createElement('div');
+                    obs.element.className = 'obstacle';
+                    obs.element.textContent = '⚠️';
+                    gameContainer.appendChild(obs.element);
+                }
+                obs.element.style.left = obs.x + 'px';
+                obs.element.style.top = obs.y + 'px';
+            });
+        }
+        
+        function resetPlayer() {
+            playerObj.x = 50;
+            playerObj.y = 500;
+            playerObj.velocityX = 0;
+            playerObj.velocityY = 0;
+        }
+        
+        function endGame() {
+            gameActive = false;
+            gameOverScreen.style.display = 'block';
+            finalScoreDisplay.textContent = score;
+        }
+        
+        function gameLoop() {
+            if (!gameActive) return;
+            
+            frameCount++;
+            updatePlayer();
+            updateGems();
+            updateObstacles();
+            spawnGem();
+            spawnObstacle();
+            
+            // Friction
+            playerObj.velocityX *= 0.9;
+            
+            requestAnimationFrame(gameLoop);
+        }
+        
+        // Keyboard controls
+        const keys = {};
+        window.addEventListener('keydown', (e) => {
+            keys[e.key] = true;
+            
+            if (e.key === ' ') {
+                e.preventDefault();
+                if (!playerObj.isJumping) {
+                    playerObj.velocityY = -playerObj.jumpPower;
+                    playerObj.isJumping = true;
+                }
+            }
+        });
+        
+        window.addEventListener('keyup', (e) => {
+            keys[e.key] = false;
+        });
+        
+        // Movement
+        setInterval(() => {
+            if (keys['ArrowLeft'] || keys['a']) {
+                playerObj.velocityX = -playerObj.speed;
+            } else if (keys['ArrowRight'] || keys['d']) {
+                playerObj.velocityX = playerObj.speed;
+            }
+        }, 30);
+        
+        // Initialize
+        draw();
+        gameLoop();
+    </script>
+</body>
+</html>
