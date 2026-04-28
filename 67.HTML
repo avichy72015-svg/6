@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Balloon Pop Game</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background: linear-gradient(135deg, #FFB6C1 0%, #FFE4E1 100%);
+            font-family: Arial, sans-serif;
+        }
+        
+        #gameContainer {
+            position: relative;
+            width: 800px;
+            height: 600px;
+            background: linear-gradient(180deg, #87CEEB 0%, #E0F6FF 100%);
+            border: 5px solid #333;
+            overflow: hidden;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+            cursor: crosshair;
+        }
+        
+        .balloon {
+            position: absolute;
+            width: 50px;
+            height: 60px;
+            border-radius: 50% 50% 50% 0;
+            cursor: pointer;
+            transition: transform 0.1s;
+            filter: drop-shadow(0 4px 8px rgba(0,0,0,0.2));
+        }
+        
+        .balloon:hover {
+            transform: scale(1.1);
+        }
+        
+        .balloon-red {
+            background: linear-gradient(135deg, #FF4444 0%, #CC0000 100%);
+            border: 2px solid #990000;
+        }
+        
+        .balloon-blue {
+            background: linear-gradient(135deg, #4444FF 0%, #0000CC 100%);
+            border: 2px solid #000099;
+        }
+        
+        .balloon-green {
+            background: linear-gradient(135deg, #44FF44 0%, #00CC00 100%);
+            border: 2px solid #009900;
+        }
+        
+        .balloon-yellow {
+            background: linear-gradient(135deg, #FFFF44 0%, #CCCC00 100%);
+            border: 2px solid #999900;
+        }
+        
+        .balloon-purple {
+            background: linear-gradient(135deg, #FF44FF 0%, #CC00CC 100%);
+            border: 2px solid #990099;
+        }
+        
+        .balloon-string {
+            position: absolute;
+            width: 2px;
+            height: 30px;
+            background: linear-gradient(180deg, rgba(0,0,0,0.3) 0%, rgba(0,0,0,0.1) 100%);
+            left: 50%;
+            top: 100%;
+            margin-left: -1px;
+        }
+        
+        .pop-effect {
+            position: absolute;
+            font-size: 24px;
+            pointer-events: none;
+        }
+        
+        #hud {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            color: #333;
+            font-size: 20px;
+            font-weight: bold;
+            z-index: 100;
+            background: rgba(255,255,255,0.8);
+            padding: 10px;
+            border-radius: 5px;
+        }
+        
+        #score {
+            color: #FF4444;
+            font-size: 24px;
+        }
+        
+        #level {
+            color: #FF44FF;
+            font-size: 24px;
+        }
+        
+        #lives {
+            color: #FF6B9D;
+            font-size: 24px;
+        }
+        
+        #levelUp {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(255,215,0,0.95);
+            color: #333;
+            padding: 30px;
+            border-radius: 15px;
+            text-align: center;
+            z-index: 200;
+            display: none;
+            min-width: 350px;
+            border: 5px solid #FFD700;
+        }
+        
+        #levelUp h1 {
+            font-size: 48px;
+            margin-bottom: 20px;
+        }
+        
+        #levelUp p {
+            font-size: 22px;
+            margin: 10px 0;
+        }
+        
+        #gameOver {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0,0,0,0.95);
+            color: white;
+            padding: 40px;
+            border-radius: 10px;
+            text-align: center;
+            z-index: 200;
+            display: none;
+            min-width: 350px;
+        }
+        
+        #gameOver h1 {
+            font-size: 40px;
+            margin-bottom: 20px;
+        }
+        
+        #gameOver p {
+            font-size: 22px;
+            margin: 10px 0;
+        }
+        
+        .restart-btn {
+            margin-top: 20px;
+            padding: 10px 30px;
+            font-size: 18px;
+            background: #FF6B9D;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        
+        .restart-btn:hover {
+            background: #FF1493;
+        }
+    </style>
+</head>
+<body>
+    <div id="gameContainer">
+        <div id="hud">
+            <div>Score: <span id="score">0</span></div>
+            <div>Level: <span id="level">1</span></div>
+            <div>Lives: <span id="lives">❤️ 3</span></div>
+        </div>
+        
+        <div id="levelUp">
+            <h1>🎉 LEVEL UP! 🎉</h1>
+            <p id="levelMessage"></p>
+            <p style="font-size: 18px;">Get ready...</p>
+        </div>
+        
+        <div id="gameOver">
+            <h1>Game Over!</h1>
+            <p>Final Score: <span id="finalScore">0</span></p>
+            <p>Level Reached: <span id="finalLevel">1</span></p>
+            <button class="restart-btn" onclick="location.reload()">Play Again</button>
+        </div>
+    </div>
+
+    <script>
+        const gameContainer = document.getElementById('gameContainer');
+        const scoreDisplay = document.getElementById('score');
+        const levelDisplay = document.getElementById('level');
+        const livesDisplay = document.getElementById('lives');
+        const gameOverScreen = document.getElementById('gameOver');
+        const levelUpScreen = document.getElementById('levelUp');
+        const finalScoreDisplay = document.getElementById('finalScore');
+        const finalLevelDisplay = document.getElementById('finalLevel');
+        const levelMessage = document.getElementById('levelMessage');
+        
+        let score = 0;
+        let level = 1;
+        let lives = 3;
+        let gameActive = true;
+        let balloonsPoppedThisLevel = 0;
+        let balloonsSpawned = 0;
+        let balloons = [];
+        let levelInProgress = false;
+        let spawnIntervalId = null;
+        
+        const balloonColors = ['balloon-red', 'balloon-blue', 'balloon-green', 'balloon-yellow', 'balloon-purple'];
+        
+        // Game settings that increase with level
+        function getLevelSettings() {
+            return {
+                balloonsNeeded: 5 + (level - 1) * 2,      // More balloons each level
+                spawnRate: Math.max(500 - level * 5, 150), // Slower increase, goes up to level 70+
+                fallSpeed: 1 + level * 0.08,              // Slower speed increase
+                balloonTimeout: Math.max(8000 - level * 100, 3000) // Time limit per balloon
+            };
+        }
+        
+        function startBalloonSpawning() {
+            if (spawnIntervalId) {
+                clearInterval(spawnIntervalId);
+            }
+            const settings = getLevelSettings();
+            spawnIntervalId = setInterval(() => {
+                if (gameActive && !levelInProgress) {
+                    createBalloon();
+                }
+            }, settings.spawnRate);
+        }
+        
+        function popBalloon(balloon) {
+            if (!gameActive || !balloon.alive) return;
+            
+            balloon.alive = false;
+            score += 10 * level; // More points at higher levels
+            scoreDisplay.textContent = score;
+            balloonsPoppedThisLevel++;
+            
+            // Pop effect
+            const popDiv = document.createElement('div');
+            popDiv.className = 'pop-effect';
+            popDiv.textContent = '💥';
+            popDiv.style.left = balloon.element.style.left;
+            popDiv.style.top = balloon.element.style.top;
+            gameContainer.appendChild(popDiv);
+            
+            // Remove balloon
+            if (balloon.element && balloon.element.parentNode) {
+                balloon.element.parentNode.removeChild(balloon.element);
+            }
+            
+            balloons = balloons.filter(b => b !== balloon);
+            
+            // Remove pop effect
+            setTimeout(() => {
+                if (popDiv.parentNode) popDiv.parentNode.removeChild(popDiv);
+            }, 500);
+            
+            // Check if level complete
+            const settings = getLevelSettings();
+            if (balloonsPoppedThisLevel >= settings.balloonsNeeded) {
+                completeLevel();
+            }
+        }
+        
+        function createBalloon() {
+            if (!gameActive || levelInProgress) return;
+            
+            const settings = getLevelSettings();
+            const balloon = {
+                x: Math.random() * (800 - 50),
+                y: -100,
+                color: balloonColors[Math.floor(Math.random() * balloonColors.length)],
+                fallSpeed: settings.fallSpeed,
+                alive: true,
+                createdAt: Date.now(),
+                timeoutId: null
+            };
+            
+            // Create balloon element
+            const div = document.createElement('div');
+            div.className = 'balloon ' + balloon.color;
+            div.innerHTML = '<div class="balloon-string"></div>';
+            div.style.left = balloon.x + 'px';
+            div.style.top = balloon.y + 'px';
+            
+            // Click to pop
+            div.addEventListener('click', () => popBalloon(balloon));
+            
+            gameContainer.appendChild(div);
+            balloon.element = div;
+            balloons.push(balloon);
+            balloonsSpawned++;
+            
+            // Timeout - balloon escapes if not clicked
+            balloon.timeoutId = setTimeout(() => {
+                if (balloon.alive && gameActive && !levelInProgress) {
+                    balloon.alive = false;
+                    lives--;
+                    livesDisplay.textContent = '❤️ ' + lives;
+                    if (balloon.element && balloon.element.parentNode) {
+                        balloon.element.parentNode.removeChild(balloon.element);
+                    }
+                    balloons = balloons.filter(b => b !== balloon);
+                    
+                    if (lives <= 0) {
+                        endGame();
+                    }
+                }
+            }, settings.balloonTimeout);
+        }
+        
+        function updateBalloons() {
+            balloons.forEach(balloon => {
+                if (balloon.alive) {
+                    balloon.y += balloon.fallSpeed;
+                    balloon.element.style.top = balloon.y + 'px';
+                    
+                    // Balloon escaped (went off screen)
+                    if (balloon.y > 600) {
+                        if (balloon.alive) {
+                            balloon.alive = false;
+                            lives--;
+                            livesDisplay.textContent = '❤️ ' + lives;
+                            if (balloon.element && balloon.element.parentNode) {
+                                balloon.element.parentNode.removeChild(balloon.element);
+                            }
+                            balloons = balloons.filter(b => b !== balloon);
+                            
+                            if (lives <= 0) {
+                                endGame();
+                            }
+                        }
+                    }
+                }
+            });
+        }
+        
+        function completeLevel() {
+            if (levelInProgress) return;
+            
+            levelInProgress = true;
+            gameActive = false;
+            
+            // Clear remaining balloons and their timeouts
+            balloons.forEach(balloon => {
+                if (balloon.timeoutId) {
+                    clearTimeout(balloon.timeoutId);
+                }
+                if (balloon.element && balloon.element.parentNode) {
+                    balloon.element.parentNode.removeChild(balloon.element);
+                }
+            });
+            balloons = [];
+            
+            // Stop balloon spawning during level up
+            if (spawnIntervalId) {
+                clearInterval(spawnIntervalId);
+                spawnIntervalId = null;
+            }
+            
+            // Show level up screen
+            levelUpScreen.style.display = 'block';
+            levelMessage.textContent = `Level ${level} Complete! Next: Level ${level + 1}`;
+            
+            setTimeout(() => {
+                level++;
+                levelDisplay.textContent = level;
+                levelUpScreen.style.display = 'none';
+                balloonsPoppedThisLevel = 0;
+                balloonsSpawned = 0;
+                gameActive = true;
+                levelInProgress = false;
+                startBalloonSpawning();
+            }, 2000);
+        }
+        
+        function endGame() {
+            gameActive = false;
+            gameOverScreen.style.display = 'block';
+            finalScoreDisplay.textContent = score;
+            finalLevelDisplay.textContent = level;
+        }
+        
+        function gameLoop() {
+            if (gameActive) {
+                updateBalloons();
+            }
+            
+            requestAnimationFrame(gameLoop);
+        }
+        
+        // Spawn balloons at intervals
+        startBalloonSpawning();
+        
+        // Initialize
+        gameLoop();
+    </script>
+</body>
+</html>
